@@ -1,0 +1,7 @@
+{
+  "library_entries_sha256": "685fe90dd039a20dc60a49879e5d85ccf802de043ffeb379164ab0d6c4f04808",
+  "reference_system_prompt_sha256": "91d0f01f2308f210b29e1b4ce0d898809d25c4321d6237847b798f7a9e0d769d",
+  "source": "Packaged SSR reasoning library and prompt assets",
+  "algorithm": "Project webpage, Algorithm 1",
+  "upstream": "SenseNova-MARS inference prompt and image preprocessing (MIT)"
+}
