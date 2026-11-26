@@ -1,0 +1,23 @@
+[project]
+name = "ssr-training"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "torch==2.9.1", "torchvision==0.24.1", "transformers==4.57.3",
+  "sglang==0.5.6", "sgl-kernel==0.3.18.post2", "flash-attn==2.8.3",
+  "flashinfer-python==0.5.3", "torch-memory-saver==0.0.9",
+  "numpy==1.26.4", "tensordict==0.10.0", "ray[default]==2.54.0",
+  "qwen-vl-utils==0.0.14", "verl", "datasets==4.6.0",
+  "cachetools>=5,<7", "wandb==0.30.0",
+]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+# The model processor uses Transformers 4.57.3. SGLang declares an exact 4.57.1 pin.
+override-dependencies = ["transformers==4.57.3", "nvidia-cudnn-cu12==9.16.0.29"]
+
+[tool.uv.extra-build-dependencies]
+flash-attn = [ { requirement = "torch", match-runtime = true }, "packaging", "ninja", "psutil" ]
+
+[tool.uv.sources]
+verl = { path = "vendor/verl" }

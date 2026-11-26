@@ -9,6 +9,9 @@ dist/
 .env
 .env.*
 !.env.example
+.netrc
+*.key
+wandb/
 .cache/
 outputs/
 checkpoints/

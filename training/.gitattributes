@@ -1,0 +1,2 @@
+# Mark third-party files as vendored and preserve their prompt whitespace.
+vendor/** linguist-vendored=true -whitespace

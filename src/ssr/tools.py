@@ -157,7 +157,7 @@ class SerpTools:
                 --tp-size 1 --dtype bfloat16 --context-length 32768
                 --mem-fraction-static 0.8
         Join the command lines above; select a GPU using CUDA_VISIBLE_DEVICES.
-        The synchronized prompt requests at most five sentences. HTML fetch or
+        The summary prompt requests at most five sentences. HTML fetch or
         summary failure retains the original search snippet with a fallback flag.
         Snippet-only and page-summary observations differ and must not be mixed
         in accuracy comparisons. Tests mock network contracts; the optional live

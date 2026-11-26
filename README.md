@@ -8,17 +8,26 @@
 </a>
 </div>
 
-Unofficial inference code for **Selection-Based Structured Reasoning (SSR)**.
+Unofficial inference and training code for **Selection-Based Structured Reasoning (SSR)**.
 SSR scores reusable reasoning candidates in parallel, selects one, and injects
 its text into the model context before generating a tool call or answer.
 
 ## Release Timeline
 
 - [x] Inference code, reasoning library, prompts, and tool harness.
-- [ ] Training code — tentative: end of October 2026.
-- [ ] 4B model weights — tentative: end of November 2026.
+- [x] Training code with an eight-H100 configuration, checkpointing, and validation.
+- [ ] 4B model weights — tentative: Jan 2027.
 
-## Installation
+## Repository layout
+
+| Directory | Contents |
+| --- | --- |
+| [`src/ssr/`](src/ssr/) | Inference controller, reasoning library, prompts, and search tools. |
+| [`examples/`](examples/) | Inputs for the inference demo. |
+| [`training/`](training/) | Training launcher, configuration, locked environments, and bundled runtime. |
+| [`tests/`](tests/) | Inference tests. Training tests live in [`training/tests/`](training/tests/). |
+
+## Inference installation
 
 Requires Linux, an NVIDIA GPU, and Python 3.12. The inference dependencies pin
 SGLang 0.5.6, PyTorch 2.9.1, and Transformers 4.57.1.
@@ -123,9 +132,84 @@ To add live SerpAPI reverse-image search, replace `SerpTools.image_search` in
 [`src/ssr/tools.py`](src/ssr/tools.py). Its docstring describes the result format
 and the existing request/cache helpers to reuse.
 
+## Training
+
+The [training guide](training/README.md) covers installation, data staging,
+sampling, checkpoint recovery, validation, and profiling. The default
+[configuration](training/config/h100-8gpu.json) trains Qwen3-VL-4B-Instruct with
+64 questions × 8 rollouts per batch, learning rate `1e-5`, and 60 optimizer steps.
+The vision encoder and merger are frozen.
+
+The current code release provides a **minimal trainable configuration** on one
+Linux node with **eight H100 80 GB GPUs**. It requires a CUDA 12.8 development
+toolkit, `uv`, and the build dependencies listed in the training guide.
+
+For larger-scale training, the recommended layout is **16 rollout workers across
+two eight-GPU nodes**, with a dedicated infrastructure node hosting the FAISS
+Wikipedia index, judge, and summarizer. See the
+[SenseNova-MARS multi-node training instructions](https://github.com/OpenSenseNova/SenseNova-MARS/blob/main/README.md#multi-node-training)
+for configuring training across multiple GPU nodes.
+
+GPU placement for this release's single-node configuration is:
+
+| GPUs | Role |
+| --- | --- |
+| 0–3 | Four-rank FSDP actor, alternating with two TP2 rollout engines. |
+| 0 | GPU Wikipedia index and E5 retrieval encoder, colocated with the actor. |
+| 4–5 | Qwen3-32B text summarizer, TP2. |
+| 6–7 | Qwen3-VL-32B judge, TP2. |
+
+From the repository root on the training server:
+
+```bash
+cd training
+bash scripts/setup.sh --cuda-arch 90
+uv run --locked python scripts/download_assets.py
+uv run --locked python scripts/check_assets.py
+
+# Configure WANDB_API_KEY and optional WANDB_ENTITY as described in the training guide.
+python3 scripts/train.py --run runs/ssr-h100-60
+```
+
+See [W&B configuration](training/README.md#wb-configuration) for credential setup,
+project/team selection, and online, offline, or disabled logging.
+
+The training environment is managed separately from the inference environment.
+Run training commands inside `training/`; its lockfile pins SGLang 0.5.6,
+PyTorch 2.9.1, Transformers 4.57.3, and FlashAttention 2.8.3. The root inference
+package installation does not install the training dependencies.
+
+To validate configuration without starting engines, or run a two-step smoke
+test before a full run:
+
+```bash
+python3 scripts/train.py --run runs/config-check --dry-run
+python3 scripts/train.py --run runs/ssr-h100-smoke --steps 2
+```
+
+Resume the latest full checkpoint with:
+
+```bash
+python3 scripts/train.py --run runs/ssr-h100-60 --resume
+```
+
+Full checkpoints with optimizer state are saved every five steps, retaining the
+latest; weights-only exports are retained every twenty steps. Held-out validation
+runs every ten steps and at the final step on 667 questions. W&B and local logs
+record training metrics, phase timings, token usage, and GPU memory/utilization.
+Generated assets, environments, checkpoints, and logs stay under `training/` and
+are excluded from version control.
+
 ## Attribution and license
 
-The code is [MIT licensed](LICENSE). SenseNova-MARS attribution is retained for
+Project-authored code is [MIT licensed](LICENSE). SenseNova-MARS attribution is retained for
 the bundled prompts and preprocessing; see [third-party notices](THIRD_PARTY_NOTICES.md).
 The runtime uses SGLang, Transformers, and Qwen3-VL. Model weights and third-party
 search thumbnails retain their own licenses and rights.
+Bundled training components retain their individual licenses; see
+[`training/THIRD_PARTY.md`](training/THIRD_PARTY.md).
+
+Training and inference share dependency-light primitives in `src/ssr/common/`:
+reasoning-library loading, prompt descriptions, candidate tokenization, image
+geometry, hashing, and atomic writes. Engine lifecycles and sampling streams
+remain specific to each pipeline.
